@@ -1,5 +1,5 @@
 // Cloudflare Worker: JSON API for the pickleball competition app.
-// Static files in /public are served by Workers Assets; only /api/* reaches this code.
+// Static files in /public are bundled into assets.gen.js at build time and served below.
 
 import {
   seedOrderEntries,
@@ -13,6 +13,7 @@ import {
   qualifiers,
   queueOrder,
 } from '../public/js/draw.js';
+import assets from './assets.gen.js';
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -593,12 +594,29 @@ route('POST', '/api/matches/:id/result', async (ctx) => {
   return { ok: true };
 });
 
+// ---------------------------------------------------------------- static files
+
+function serveStatic(req, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+  // Unknown paths fall back to the single-page app shell.
+  const asset = assets[url.pathname] || assets['/index.html'];
+  const headers = {
+    'content-type': asset.type,
+    etag: asset.etag,
+    // short cache + revalidation so new deploys show up quickly
+    'cache-control': 'public, max-age=60, must-revalidate',
+    'x-content-type-options': 'nosniff',
+  };
+  if (req.headers.get('if-none-match') === asset.etag) return new Response(null, { status: 304, headers });
+  return new Response(req.method === 'HEAD' ? null : asset.body, { headers });
+}
+
 // ---------------------------------------------------------------- entry point
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith('/api/')) return serveStatic(req, url);
     try {
       for (const r of routes) {
         if (r.method !== req.method) continue;

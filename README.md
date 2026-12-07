@@ -51,9 +51,11 @@ SCORER_PIN=1234
 
 ## Deploy to Cloudflare
 
+Live at **https://pickle.nicholas-twort.workers.dev**. The D1 database already exists, and its id is in `wrangler.jsonc`.
+The static files are bundled into the Worker at build time (`npm run build`), so there is no separate asset upload.
+
 ```sh
 npx wrangler login
-npx wrangler d1 create pickle            # copy the printed database_id into wrangler.jsonc
 npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put SCORER_PIN       # use something longer than 4 digits on a public URL
 npm run deploy                           # applies migrations remotely, then deploys
@@ -71,6 +73,7 @@ npm run deploy                           # applies migrations remotely, then dep
 
 ```
 src/worker.js        API (routing, auth, validation, D1 queries)
+scripts/build-assets.mjs  Bundles public/ into the Worker (run by npm dev/deploy)
 public/js/draw.js    Pure draw logic, shared by the Worker and the browser
 public/js/app.js     Single-page client (vanilla JS, no build step)
 public/style.css
